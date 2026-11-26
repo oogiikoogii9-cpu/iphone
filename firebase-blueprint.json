@@ -1,0 +1,372 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account record including personal email (owner-only access).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Сургалтын алба", "Захиргаа аж ахуй"]
+        },
+        "position": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "organizationId": {
+          "type": "string",
+          "enum": ["selenge_polytechnic"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "department",
+        "position",
+        "organizationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time OHS workflow notification stored under a user's subcollection.",
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "violationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "violationTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ASSIGNED", "REVIEW_REQUESTED", "RESOLVED", "RETURNED"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientId",
+        "senderId",
+        "senderName",
+        "violationId",
+        "violationTitle",
+        "type",
+        "message",
+        "read",
+        "createdAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Public organizational directory record without PII email.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "initials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Сургалтын алба", "Захиргаа аж ахуй"]
+        },
+        "position": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "organizationId": {
+          "type": "string",
+          "enum": ["selenge_polytechnic"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "initials",
+        "department",
+        "position",
+        "organizationId",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "RBAC admin registry for Selenge Polytechnic College OHS system.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "grantedById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "organizationId": {
+          "type": "string",
+          "enum": ["selenge_polytechnic"]
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "grantedById",
+        "grantedByName",
+        "organizationId",
+        "primary",
+        "createdAt"
+      ]
+    },
+    "Violation": {
+      "title": "Violation",
+      "description": "OHS safety violation report and workflow lifecycle record.",
+      "type": "object",
+      "properties": {
+        "organizationId": {
+          "type": "string",
+          "enum": ["selenge_polytechnic"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "IN_PROGRESS", "PENDING_REVIEW", "RESOLVED"]
+        },
+        "reporterId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoBase64": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "assigneeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assigneeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "assigneeDepartment": {
+          "type": "string",
+          "enum": ["Сургалтын алба", "Захиргаа аж ахуй"]
+        },
+        "dueDateMillis": {
+          "type": "number"
+        },
+        "assignedById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "resolutionNote": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000
+        },
+        "resolutionPhotoBase64": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "resolutionVideoThumbBase64": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "resolutionVideoBase64": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "resolutionVideoDurationSec": {
+          "type": "number"
+        },
+        "verifiedById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifiedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "adminFeedback": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "organizationId",
+        "title",
+        "location",
+        "riskLevel",
+        "status",
+        "reporterId",
+        "reporterName",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profiles containing personal email."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Real-time notifications scoped to the recipient user."
+    },
+    "/staff/{userId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Organization staff directory without email PII."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted RBAC admin documents."
+    },
+    "/violations/{violationId}": {
+      "schema": { "$ref": "#/entities/Violation" },
+      "description": "OHS violation reports and resolution workflow records."
+    }
+  }
+}

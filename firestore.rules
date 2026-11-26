@@ -1,0 +1,473 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'oogiikoogii9@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOrg(org) {
+      return org is string && org == 'selenge_polytechnic';
+    }
+
+    function isValidDept(dept) {
+      return dept is string && (dept == 'Сургалтын алба' || dept == 'Захиргаа аж ахуй');
+    }
+
+    function isValidRisk(risk) {
+      return risk is string && (risk == 'CRITICAL' || risk == 'HIGH' || risk == 'MEDIUM' || risk == 'LOW');
+    }
+
+    function isValidStatus(status) {
+      return status is string && (status == 'OPEN' || status == 'IN_PROGRESS' || status == 'PENDING_REVIEW' || status == 'RESOLVED');
+    }
+
+    function isValidNotificationType(t) {
+      return t is string && (t == 'ASSIGNED' || t == 'REVIEW_REQUESTED' || t == 'RESOLVED' || t == 'RETURNED');
+    }
+
+    // --- Validation Blueprints (verbatim constraints from firebase-blueprint.json) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'email',
+        'department',
+        'position',
+        'organizationId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'email',
+        'department',
+        'position',
+        'photoUrl',
+        'organizationId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && isValidDept(data.department)
+      && data.position is string && data.position.size() <= 100
+      && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+      && isValidOrg(data.organizationId)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'recipientId',
+        'senderId',
+        'senderName',
+        'violationId',
+        'violationTitle',
+        'type',
+        'message',
+        'read',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'recipientId',
+        'senderId',
+        'senderName',
+        'violationId',
+        'violationTitle',
+        'type',
+        'message',
+        'read',
+        'createdAt'
+      ])
+      && isValidId(data.recipientId)
+      && isValidId(data.senderId)
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+      && isValidId(data.violationId)
+      && data.violationTitle is string && data.violationTitle.size() >= 1 && data.violationTitle.size() <= 200
+      && isValidNotificationType(data.type)
+      && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+      && data.read is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'initials',
+        'department',
+        'position',
+        'organizationId',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'initials',
+        'department',
+        'position',
+        'organizationId',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4
+      && isValidDept(data.department)
+      && data.position is string && data.position.size() <= 100
+      && isValidOrg(data.organizationId)
+      && data.active is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'grantedById',
+        'grantedByName',
+        'organizationId',
+        'primary',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'grantedById',
+        'grantedByName',
+        'organizationId',
+        'primary',
+        'createdAt'
+      ])
+      && isValidId(data.userId)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && isValidId(data.grantedById)
+      && data.grantedByName is string && data.grantedByName.size() >= 1 && data.grantedByName.size() <= 100
+      && isValidOrg(data.organizationId)
+      && data.primary is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidViolation(data) {
+      return data.keys().hasAll([
+        'organizationId',
+        'title',
+        'location',
+        'riskLevel',
+        'status',
+        'reporterId',
+        'reporterName',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'organizationId',
+        'title',
+        'location',
+        'description',
+        'riskLevel',
+        'status',
+        'reporterId',
+        'reporterName',
+        'photoBase64',
+        'assigneeId',
+        'assigneeName',
+        'assigneeDepartment',
+        'dueDateMillis',
+        'assignedById',
+        'assignedByName',
+        'resolutionNote',
+        'resolutionPhotoBase64',
+        'resolutionVideoThumbBase64',
+        'resolutionVideoBase64',
+        'resolutionVideoDurationSec',
+        'verifiedById',
+        'verifiedByName',
+        'adminFeedback',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidOrg(data.organizationId)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+      && data.location is string && data.location.size() >= 2 && data.location.size() <= 200
+      && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+      && isValidRisk(data.riskLevel)
+      && isValidStatus(data.status)
+      && isValidId(data.reporterId)
+      && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100
+      && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 350000))
+      && (!('assigneeId' in data) || isValidId(data.assigneeId))
+      && (!('assigneeName' in data) || (data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 100))
+      && (!('assigneeDepartment' in data) || isValidDept(data.assigneeDepartment))
+      && (!('dueDateMillis' in data) || ((data.dueDateMillis is int || data.dueDateMillis is float) && data.dueDateMillis > 0))
+      && (!('assignedById' in data) || isValidId(data.assignedById))
+      && (!('assignedByName' in data) || (data.assignedByName is string && data.assignedByName.size() >= 1 && data.assignedByName.size() <= 100))
+      && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() >= 2 && data.resolutionNote.size() <= 2000))
+      && (!('resolutionPhotoBase64' in data) || (data.resolutionPhotoBase64 is string && data.resolutionPhotoBase64.size() <= 300000))
+      && (!('resolutionVideoThumbBase64' in data) || (data.resolutionVideoThumbBase64 is string && data.resolutionVideoThumbBase64.size() <= 120000))
+      && (!('resolutionVideoBase64' in data) || (data.resolutionVideoBase64 is string && data.resolutionVideoBase64.size() <= 450000))
+      && (!('resolutionVideoDurationSec' in data) || ((data.resolutionVideoDurationSec is int || data.resolutionVideoDurationSec is float) && data.resolutionVideoDurationSec >= 0 && data.resolutionVideoDurationSec <= 600))
+      && (!('verifiedById' in data) || isValidId(data.verifiedById))
+      && (!('verifiedByName' in data) || (data.verifiedByName is string && data.verifiedByName.size() >= 1 && data.verifiedByName.size() <= 100))
+      && (!('adminFeedback' in data) || (data.adminFeedback is string && data.adminFeedback.size() >= 2 && data.adminFeedback.size() <= 1000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII isolated to owner only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().organizationId == existing().organizationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'department',
+          'position',
+          'photoUrl',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/notifications/{notificationId} ---
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().recipientId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(notificationId)
+          && isVerified()
+          && isValidNotification(incoming())
+          && incoming().recipientId == userId
+          && incoming().senderId == request.auth.uid
+          && incoming().read == false
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/violations/$(incoming().violationId));
+        allow update: if isValidId(userId)
+          && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().recipientId == existing().recipientId
+          && incoming().senderId == existing().senderId
+          && incoming().violationId == existing().violationId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+    }
+
+    // --- Collection: /staff/{userId} (No PII email, scoped to organization) ---
+    match /staff/{userId} {
+      allow get: if isValidId(userId) && isVerified();
+      allow list: if isVerified()
+        && existing().organizationId == 'selenge_polytechnic'
+        && existing().active == true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidStaffMember(incoming())
+        && incoming().userId == userId
+        && incoming().active == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidStaffMember(incoming())
+        && incoming().userId == existing().userId
+        && incoming().organizationId == existing().organizationId
+        && incoming().active == existing().active
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'initials',
+          'department',
+          'position',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- Collection: /admins/{adminId} (Trusted RBAC registry) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerified();
+      allow list: if isVerified() && existing().organizationId == 'selenge_polytechnic';
+      allow create: if isValidId(adminId)
+        && isVerified()
+        && isValidAdminRecord(incoming())
+        && incoming().userId == adminId
+        && incoming().grantedById == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          (isSuperAdmin() && adminId == request.auth.uid && incoming().primary == true)
+          || (isAdmin() && incoming().primary == false && exists(/databases/$(database)/documents/staff/$(adminId)))
+        );
+      allow update: if false;
+      allow delete: if isValidId(adminId)
+        && isAdmin()
+        && existing().primary == false
+        && adminId != request.auth.uid;
+    }
+
+    // --- Collection: /violations/{violationId} ---
+    match /violations/{violationId} {
+      allow get: if isValidId(violationId)
+        && isVerified()
+        && existing().organizationId == 'selenge_polytechnic';
+      allow list: if isVerified()
+        && existing().organizationId == 'selenge_polytechnic';
+      allow create: if isValidId(violationId)
+        && isVerified()
+        && isValidViolation(incoming())
+        && incoming().keys().hasOnly([
+          'organizationId',
+          'title',
+          'location',
+          'description',
+          'riskLevel',
+          'status',
+          'reporterId',
+          'reporterName',
+          'photoBase64',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().status == 'OPEN'
+        && incoming().reporterId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(violationId)
+        && isVerified()
+        && isValidViolation(incoming())
+        && incoming().organizationId == existing().organizationId
+        && incoming().reporterId == existing().reporterId
+        && incoming().reporterName == existing().reporterName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Admin assigns or reassigns staff + due date
+          (
+            isAdmin()
+            && existing().status != 'RESOLVED'
+            && incoming().status == 'IN_PROGRESS'
+            && 'assigneeId' in incoming()
+            && 'assigneeName' in incoming()
+            && 'assigneeDepartment' in incoming()
+            && 'dueDateMillis' in incoming()
+            && incoming().assignedById == request.auth.uid
+            && 'assignedByName' in incoming()
+            && exists(/databases/$(database)/documents/staff/$(incoming().assigneeId))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'assigneeId',
+              'assigneeName',
+              'assigneeDepartment',
+              'dueDateMillis',
+              'assignedById',
+              'assignedByName',
+              'status',
+              'updatedAt'
+            ])
+          )
+          // Action 2: Assigned staff submits resolution proof for review
+          || (
+            existing().status == 'IN_PROGRESS'
+            && 'assigneeId' in existing()
+            && existing().assigneeId == request.auth.uid
+            && incoming().status == 'PENDING_REVIEW'
+            && 'resolutionNote' in incoming()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'resolutionNote',
+              'resolutionPhotoBase64',
+              'resolutionVideoThumbBase64',
+              'resolutionVideoBase64',
+              'resolutionVideoDurationSec',
+              'status',
+              'updatedAt'
+            ])
+          )
+          // Action 3: Admin approves / resolves
+          || (
+            isAdmin()
+            && existing().status == 'PENDING_REVIEW'
+            && incoming().status == 'RESOLVED'
+            && incoming().verifiedById == request.auth.uid
+            && 'verifiedByName' in incoming()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'verifiedById',
+              'verifiedByName',
+              'status',
+              'updatedAt'
+            ])
+          )
+          // Action 4: Admin returns with mandatory feedback
+          || (
+            isAdmin()
+            && existing().status == 'PENDING_REVIEW'
+            && incoming().status == 'IN_PROGRESS'
+            && 'adminFeedback' in incoming()
+            && incoming().adminFeedback.size() >= 2
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'adminFeedback',
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(violationId) && isAdmin();
+    }
+  }
+}
